@@ -5,59 +5,76 @@ import math
 import random
 
 # Configuración
-VELOCIDAD = 0.01  # velocidad del mono (0 < VELOCIDAD ≤ 1)
-ANCHO, ALTO = 100, 100  # tamaño del mono
+VELOCIDAD = 0.01
+VELOCIDAD_MINIMA = 5
+ANCHO, ALTO = 100, 100
 
 # Ventana principal invisible (contenedor)
 root = tk.Tk()
-root.withdraw()  # Oculta la ventana principal
+root.withdraw()
 
 # Cargar imagen del mono y redimensionar
 image = Image.open("mono.png")
 image = image.resize((ANCHO, ALTO), Image.Resampling.LANCZOS)
 photo = ImageTk.PhotoImage(image)
 
-def crearMono():
-    # 1. Crear ventana Toplevel para el mono
-    mono_win = tk.Toplevel(root)
-    mono_win.overrideredirect(True)  # Quita bordes
-    mono_win.attributes('-topmost', True)  # Siempre encima
-    mono_win.attributes('-transparentcolor', 'white')  # Fondo transparente
-    mono_win.config(bg='white')  # Fondo que será transparente
+# Lista para guardar todos los monos (para poder controlarlos)
+monos = []
 
-    # 2. Crear label con la imagen
-    label = tk.Label(mono_win, image=photo, bg='white')
-    label.pack()
+class Mono:
+    def __init__(self, velocidad=VELOCIDAD):
+        self.velocidad = velocidad
 
-    # 3. Generar spawn aleatorio
-    screen_width, screen_height = pyautogui.size()
-    mono_x = random.randint(0, screen_width - ANCHO)
-    mono_y = random.randint(0, screen_height - ALTO)
-    mono_win.geometry(f"+{mono_x}+{mono_y}")
+        # Crear ventana Toplevel para el mono
+        self.win = tk.Toplevel(root)
+        self.win.overrideredirect(True)
+        self.win.attributes('-topmost', True)
+        self.win.attributes('-transparentcolor', 'white')
+        self.win.config(bg='white')
 
-    # 4. Función para mover el mono hacia el cursor
-    def mover_mono():
-        nonlocal mono_x, mono_y
+        # Crear label con la imagen
+        self.label = tk.Label(self.win, image=photo, bg='white')
+        self.label.pack()
+
+        # Spawn aleatorio
+        screen_width, screen_height = pyautogui.size()
+        self.x = random.randint(0, screen_width - ANCHO)
+        self.y = random.randint(0, screen_height - ALTO)
+        self.win.geometry(f"+{self.x}+{self.y}")
+
+        # Bandera para evitar múltiples spawns instantáneos
+        self.creado = False
+
+        # Iniciar movimiento
+        self.mover()
+
+    def mover(self):
         mouse_x, mouse_y = pyautogui.position()
-
-        dx = mouse_x - mono_x - (ANCHO / 2)
-        dy = mouse_y - mono_y - (ALTO / 2)
+        dx = mouse_x - self.x - (ANCHO / 2)
+        dy = mouse_y - self.y - (ALTO / 2)
 
         distancia = math.hypot(dx, dy)
         if distancia > 12:
-            desplazamiento = max(distancia * VELOCIDAD, 5)
+            desplazamiento = max(distancia * self.velocidad, VELOCIDAD_MINIMA)
             dx /= distancia
             dy /= distancia
-            mono_x += dx * desplazamiento
-            mono_y += dy * desplazamiento
+            self.x += dx * desplazamiento
+            self.y += dy * desplazamiento
 
-        mono_win.geometry(f"+{int(mono_x)}+{int(mono_y)}")
-        mono_win.after(10, mover_mono)
+        self.win.geometry(f"+{int(self.x)}+{int(self.y)}")
 
-    # 5. Iniciar movimiento
-    mover_mono()
+        # Comprobar si toca el cursor
+        if distancia <= 50 and not self.creado:
+            Mono()  # Crear un nuevo mono
+            self.creado = True  # Evitar múltiples spawns instantáneos
 
-crearMono()
+        # Repetir cada 10 ms
+        self.win.after(10, self.mover)
+
+
+# Crear el primer mono
+primer_mono = Mono()
+monos.append(primer_mono)
 
 # Ejecutar ventana principal
 root.mainloop()
