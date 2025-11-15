@@ -2,55 +2,62 @@ import tkinter as tk
 from PIL import Image, ImageTk
 import pyautogui
 import math
+import random
 
 # Configuración
-VELOCIDAD = 0.1  # velocidad del mono (0 < VELOCIDAD ≤ 1)
+VELOCIDAD = 0.01  # velocidad del mono (0 < VELOCIDAD ≤ 1)
+ANCHO, ALTO = 100, 100  # tamaño del mono
 
-# Crear ventana principal
+# Ventana principal invisible (contenedor)
 root = tk.Tk()
-root.overrideredirect(True)  # Quita bordes
-root.attributes('-topmost', True)  # Siempre encima
-root.attributes('-transparentcolor', 'white')  # Fondo transparente
-root.config(bg='white')  # Color que será transparente
+root.withdraw()  # Oculta la ventana principal
 
-# Cargar imagen del mono
-ancho, alto = 100, 100
+# Cargar imagen del mono y redimensionar
 image = Image.open("mono.png")
-image = image.resize((ancho, alto), Image.Resampling.LANCZOS)
+image = image.resize((ANCHO, ALTO), Image.Resampling.LANCZOS)
 photo = ImageTk.PhotoImage(image)
 
-# Crear etiqueta para mostrar el mono
-label = tk.Label(root, image=photo, bg='white')
-label.pack()
+def crearMono():
+    # 1. Crear ventana Toplevel para el mono
+    mono_win = tk.Toplevel(root)
+    mono_win.overrideredirect(True)  # Quita bordes
+    mono_win.attributes('-topmost', True)  # Siempre encima
+    mono_win.attributes('-transparentcolor', 'white')  # Fondo transparente
+    mono_win.config(bg='white')  # Fondo que será transparente
 
-# Posición inicial del mono
-mono_x, mono_y = 100, 100
+    # 2. Crear label con la imagen
+    label = tk.Label(mono_win, image=photo, bg='white')
+    label.pack()
 
-# Función para mover el mono
-def mover_mono():
-    global mono_x, mono_y
-    mouse_x, mouse_y = pyautogui.position()
+    # 3. Generar spawn aleatorio
+    screen_width, screen_height = pyautogui.size()
+    mono_x = random.randint(0, screen_width - ANCHO)
+    mono_y = random.randint(0, screen_height - ALTO)
+    mono_win.geometry(f"+{mono_x}+{mono_y}")
 
-    # Calcular vector hacia el cursor
-    dx = mouse_x - mono_x - (ancho/2)
-    dy = mouse_y - mono_y - (alto/2)
+    # 4. Función para mover el mono hacia el cursor
+    def mover_mono():
+        nonlocal mono_x, mono_y
+        mouse_x, mouse_y = pyautogui.position()
 
-    # Normalizar vector y aplicar velocidad
-    distancia = math.hypot(dx, dy)
-    if distancia > 1:  # Evita división por cero
-        dx /= distancia
-        dy /= distancia
-        mono_x += dx * distancia * VELOCIDAD
-        mono_y += dy * distancia * VELOCIDAD
+        dx = mouse_x - mono_x - (ANCHO / 2)
+        dy = mouse_y - mono_y - (ALTO / 2)
 
-    # Mover ventana a la nueva posición
-    root.geometry(f"+{int(mono_x)}+{int(mono_y)}")
+        distancia = math.hypot(dx, dy)
+        if distancia > 12:
+            desplazamiento = max(distancia * VELOCIDAD, 5)
+            dx /= distancia
+            dy /= distancia
+            mono_x += dx * desplazamiento
+            mono_y += dy * desplazamiento
 
-    # Repetir la función después de 10 ms
-    root.after(10, mover_mono)
+        mono_win.geometry(f"+{int(mono_x)}+{int(mono_y)}")
+        mono_win.after(10, mover_mono)
 
-# Iniciar movimiento
-mover_mono()
+    # 5. Iniciar movimiento
+    mover_mono()
 
-# Ejecutar la ventana
+crearMono()
+
+# Ejecutar ventana principal
 root.mainloop()
